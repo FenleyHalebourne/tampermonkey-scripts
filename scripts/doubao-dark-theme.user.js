@@ -21,33 +21,84 @@
         }
     }
 
+    // 用 !important 覆盖字体颜色的样式（捕获未被 inline style 覆盖的元素）
+    function injectFontColorStyle() {
+        const styleId = 'doubao-force-white-text';
+        if (document.getElementById(styleId)) return;
+        const style = document.createElement('style');
+        style.id = styleId;
+        style.textContent = `
+            :root {
+                --md-box-color-fg: rgb(255 255 255) !important;
+                --md-box-color-syntax-text: rgb(255 255 255 / 85%) !important;
+            }
+        `;
+        document.documentElement.appendChild(style);
+    }
+
+    // 覆盖内联 style 中的深色变量（页面在容器上设置了 inline style）
+    function overrideInlineVariables() {
+        document.querySelectorAll('[style*="--md-box-color-fg"]').forEach(el => {
+            el.style.setProperty('--md-box-color-fg', 'rgb(255, 255, 255)', 'important');
+            el.style.setProperty('--md-box-color-syntax-text', 'rgb(255, 255, 255 / 85%)', 'important');
+        });
+    }
+
     // 立即执行一次：在 document-start 阶段，html 元素已存在，尽早修改避免闪烁
     setDarkTheme();
+    injectFontColorStyle();
+    overrideInlineVariables();
 
-    // 使用 MutationObserver 持续监听 data-theme 属性的变化
-    // 如果被页面脚本或用户操作改回 light，则再次强制设为 dark
+    // 合并的 MutationObserver：监听 data-theme + 新元素 + style 属性变化
     const observer = new MutationObserver((mutations) => {
+        let themeChanged = false;
         for (const mutation of mutations) {
+            // 监听 data-theme 变化
             if (mutation.type === 'attributes' && mutation.attributeName === 'data-theme') {
-                const currentTheme = document.documentElement.getAttribute('data-theme');
-                if (currentTheme !== 'dark') {
-                    setDarkTheme();
+                themeChanged = true;
+                continue;
+            }
+            // 监听新添加的节点，覆盖其上的深色变量
+            if (mutation.type === 'childList') {
+                for (const node of mutation.addedNodes) {
+                    if (node.nodeType === 1) {
+                        if (node.matches && node.matches('[style*="--md-box-color-fg"]')) {
+                            node.style.setProperty('--md-box-color-fg', 'rgb(255, 255, 255)', 'important');
+                            node.style.setProperty('--md-box-color-syntax-text', 'rgb(255, 255, 255 / 85%)', 'important');
+                        }
+                        if (node.querySelectorAll) {
+                            node.querySelectorAll('[style*="--md-box-color-fg"]').forEach(el => {
+                                el.style.setProperty('--md-box-color-fg', 'rgb(255, 255, 255)', 'important');
+                                el.style.setProperty('--md-box-color-syntax-text', 'rgb(255, 255, 255 / 85%)', 'important');
+                            });
+                        }
+                    }
                 }
-                break; // 只需处理一次属性变化即可
+            }
+        }
+        if (themeChanged) {
+            const currentTheme = document.documentElement.getAttribute('data-theme');
+            if (currentTheme !== 'dark') {
+                setDarkTheme();
             }
         }
     });
 
-    // 开始观察 html 元素的属性变化
     if (document.documentElement) {
-        observer.observe(document.documentElement, { attributes: true });
+        observer.observe(document.documentElement, {
+            attributes: true,
+            childList: true,
+            subtree: true,
+            attributeFilter: ['data-theme', 'style']
+        });
     } else {
-        // 防御性代码：正常情况下不会执行，但确保万无一失
         document.addEventListener('DOMContentLoaded', () => {
-            observer.observe(document.documentElement, { attributes: true });
+            observer.observe(document.documentElement, {
+                attributes: true,
+                childList: true,
+                subtree: true,
+                attributeFilter: ['data-theme', 'style']
+            });
         });
     }
-
-    // 可选：对于极端情况（例如页面完全重新构建了 html 节点），重新绑定观察者
-    // 但通常不会发生，因为 document.documentElement 是持久的
 })();
