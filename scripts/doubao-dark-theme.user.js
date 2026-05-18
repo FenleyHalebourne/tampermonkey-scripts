@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         豆包强制深色主题
 // @namespace    http://tampermonkey.net/
-// @version      1.1
+// @version      1.2
 // @description  在豆包聊天页面强制将 data-theme 属性设置为 dark，实现深色模式。支持单页应用路由变化，并防止被页面脚本重置。
 // @author       Assistant
 // @match        https://www.doubao.com/chat
