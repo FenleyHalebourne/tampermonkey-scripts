@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         豆包强制深色主题
 // @namespace    http://tampermonkey.net/
-// @version      1.2
+// @version      1.2.1
 // @description  在豆包聊天页面强制将 data-theme 属性设置为 dark，实现深色模式。支持单页应用路由变化，并防止被页面脚本重置。
 // @author       Assistant
 // @match        https://www.doubao.com/chat
@@ -32,8 +32,110 @@
                 --md-box-color-fg: rgb(255 255 255) !important;
                 --md-box-color-syntax-text: rgb(255 255 255 / 85%) !important;
             }
+
+            /* --- fill: white 80%, stroke: none --- */
+            .messageText,
+            .actor,
+            .cluster-label, .edgeLabel, .label,
+            .stateGroup .stateLabel,
+            .classLabel,
+            .relationshipLabel,
+            .commit {
+                fill: rgb(255 255 255 / 80%) !important;
+                stroke: none !important;
+            }
+
+            /* --- stroke: white 80% --- */
+            .messageLine0, .messageLine1,
+            .flowchart-link,
+            .branch,
+            line {
+                stroke: rgb(255 255 255 / 80%) !important;
+            }
+
+            /* --- fill + stroke: white 80% --- */
+            #arrowhead path {
+                fill: rgb(255 255 255 / 80%) !important;
+                stroke: rgb(255 255 255 / 80%) !important;
+            }
+
+            /* --- stroke: white 40% --- */
+            .node rect, .node circle, .node polygon,
+            .classGroup rect,
+            .entityBox {
+                stroke: rgb(255 255 255 / 40%) !important;
+            }
+
+            /* --- stroke: white 30%, fill: none --- */
+            .relationshipLine,
+            .transition,
+            .relation {
+                stroke: rgb(255 255 255 / 30%) !important;
+                fill: none !important;
+            }
+
+            /* --- SVG 容器 --- */
+            svg {
+                fill: rgb(255 255 255 / 80%) !important;
+                font-family: "trebuchet ms", verdana, arial, sans-serif !important;
+                font-size: 12px !important;
+            }
+
+            /* --- note (fill 80% + stroke 40%) --- */
+            .note {
+                fill: rgb(255 255 255 / 80%) !important;
+                stroke: rgb(255 255 255 / 40%) !important;
+            }
+
+            /* --- stateGroup (fill: none + stroke 40%) --- */
+            .stateGroup {
+                fill: none !important;
+                stroke: rgb(255 255 255 / 40%) !important;
+            }
+
+            /* --- extension (class diagram) --- */
+            #extensionEnd, .extension {
+                stroke: rgb(255 255 255 / 30%) !important;
+                fill: transparent !important;
+            }
+
+            /* --- legend --- */
+            .legend {
+                fill: rgb(255 255 255 / 80%) !important;
+                font-family: "trebuchet ms", verdana, arial, sans-serif !important;
+            }
+            .legend text {
+                fill: rgb(255 255 255 / 80%) !important;
+                font-family: "trebuchet ms", verdana, arial, sans-serif !important;
+                font-size: 17px !important;
+            }
+
+            /* --- 坐标轴刻度 --- */
+            .grid .tick text {
+                fill: rgb(255 255 255 / 80%) !important;
+            }
+
+            /* --- 标题 --- */
+            .titleText {
+                fill: rgb(255 255 255 / 80%) !important;
+                font-size: 18px !important;
+                font-family: "trebuchet ms", verdana, arial, sans-serif !important;
+            }
+            .pieTitleText {
+                fill: rgb(255 255 255 / 80%) !important;
+                font-size: 25px !important;
+                font-family: "trebuchet ms", verdana, arial, sans-serif !important;
+            }
         `;
         document.documentElement.appendChild(style);
+    }
+
+    // 用 JS 直接覆盖 .marker（页面用 #svg-mermaid-xxx .marker / .extension 带 ID 权重, CSS 无法匹敌）
+    function fixMarkers() {
+        document.querySelectorAll('.marker, .extension, .marker path').forEach(el => {
+            el.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
+            el.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
+        });
     }
 
     // 覆盖内联 style 中的深色变量（页面在容器上设置了 inline style）
@@ -48,6 +150,14 @@
     setDarkTheme();
     injectFontColorStyle();
     overrideInlineVariables();
+    fixMarkers();
+    // 轮询兜底：Mermaid 异步渲染, MutationObserver 可能遗漏
+    let pollCount = 0;
+    const pollTimer = setInterval(() => {
+        fixMarkers();
+        overrideInlineVariables();
+        if (++pollCount > 20) clearInterval(pollTimer);
+    }, 500);
 
     // 合并的 MutationObserver：监听 data-theme + 新元素 + style 属性变化
     const observer = new MutationObserver((mutations) => {
@@ -66,10 +176,19 @@
                             node.style.setProperty('--md-box-color-fg', 'rgb(255, 255, 255)', 'important');
                             node.style.setProperty('--md-box-color-syntax-text', 'rgb(255, 255, 255 / 85%)', 'important');
                         }
+                        const markerSel = '.marker, .extension, .marker path';
+                        if (node.matches && node.matches(markerSel)) {
+                            node.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
+                            node.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
+                        }
                         if (node.querySelectorAll) {
                             node.querySelectorAll('[style*="--md-box-color-fg"]').forEach(el => {
                                 el.style.setProperty('--md-box-color-fg', 'rgb(255, 255, 255)', 'important');
                                 el.style.setProperty('--md-box-color-syntax-text', 'rgb(255, 255, 255 / 85%)', 'important');
+                            });
+                            node.querySelectorAll(markerSel).forEach(el => {
+                                el.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
+                                el.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
                             });
                         }
                     }
