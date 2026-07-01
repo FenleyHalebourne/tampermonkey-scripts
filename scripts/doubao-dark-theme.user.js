@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         豆包强制深色主题
 // @namespace    http://tampermonkey.net/
-// @version      1.2.1
+// @version      1.2.2
 // @description  在豆包聊天页面强制将 data-theme 属性设置为 dark，实现深色模式。支持单页应用路由变化，并防止被页面脚本重置。
 // @author       Assistant
 // @match        https://www.doubao.com/chat
@@ -126,6 +126,19 @@
                 font-size: 25px !important;
                 font-family: "trebuchet ms", verdana, arial, sans-serif !important;
             }
+
+            /* --- 代码区块 --- */
+            [class*="code-block-element"] {
+                --chat-md-codeblock-bg-color: #2a2a2a !important;
+                --chat-md-codeblock-header-bg-color: #1f1f1f !important;
+                --code-header-icon-color: rgba(255, 255, 255, 0.5) !important;
+                --code-header-text-color: rgba(255, 255, 255, 0.85) !important;
+            }
+            [class*="container-"] {
+                --code-text_v3: #ffffffd9 !important;
+                --code-doc_v3: #ffffff73 !important;
+                --code-variable_v3: #ffffffd9 !important;
+            }
         `;
         document.documentElement.appendChild(style);
     }
@@ -135,6 +148,19 @@
         document.querySelectorAll('.marker, .extension, .marker path').forEach(el => {
             el.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
             el.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
+        });
+    }
+
+    // JS 兜底覆盖代码区块变量（页面可能通过内联 style 或高优先级 CSS 设置）
+    function fixCodeBlocks() {
+        document.querySelectorAll('[class*="code-block-element"], [class*="container-"]').forEach(el => {
+            el.style.setProperty('--chat-md-codeblock-bg-color', '#2a2a2a', 'important');
+            el.style.setProperty('--chat-md-codeblock-header-bg-color', '#1f1f1f', 'important');
+            el.style.setProperty('--code-header-icon-color', 'rgba(255, 255, 255, 0.5)', 'important');
+            el.style.setProperty('--code-header-text-color', 'rgba(255, 255, 255, 0.85)', 'important');
+            el.style.setProperty('--code-text_v3', '#ffffffd9', 'important');
+            el.style.setProperty('--code-doc_v3', '#ffffff73', 'important');
+            el.style.setProperty('--code-variable_v3', '#ffffffd9', 'important');
         });
     }
 
@@ -151,11 +177,13 @@
     injectFontColorStyle();
     overrideInlineVariables();
     fixMarkers();
-    // 轮询兜底：Mermaid 异步渲染, MutationObserver 可能遗漏
+    fixCodeBlocks();
+    // 轮询兜底：Mermaid / 代码区块异步渲染, MutationObserver 可能遗漏
     let pollCount = 0;
     const pollTimer = setInterval(() => {
         fixMarkers();
         overrideInlineVariables();
+        fixCodeBlocks();
         if (++pollCount > 20) clearInterval(pollTimer);
     }, 500);
 
@@ -189,6 +217,15 @@
                             node.querySelectorAll(markerSel).forEach(el => {
                                 el.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
                                 el.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
+                            });
+                            node.querySelectorAll('[class*="code-block-element"], [class*="container-"]').forEach(el => {
+                                el.style.setProperty('--chat-md-codeblock-bg-color', '#2a2a2a', 'important');
+                                el.style.setProperty('--chat-md-codeblock-header-bg-color', '#1f1f1f', 'important');
+                                el.style.setProperty('--code-header-icon-color', 'rgba(255, 255, 255, 0.5)', 'important');
+                                el.style.setProperty('--code-header-text-color', 'rgba(255, 255, 255, 0.85)', 'important');
+                                el.style.setProperty('--code-text_v3', '#ffffffd9', 'important');
+                                el.style.setProperty('--code-doc_v3', '#ffffff73', 'important');
+                                el.style.setProperty('--code-variable_v3', '#ffffffd9', 'important');
                             });
                         }
                     }
