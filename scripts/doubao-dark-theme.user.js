@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         豆包深色主题切换
 // @namespace    http://tampermonkey.net/
-// @version      1.3.0
+// @version      1.3.1
 // @description  调整豆包聊天页面强制深色主题为三段主题切换：浅色 / 深色 / 跟随系统，含深色样式修复。
 // @author       Assistant
 // @match        https://www.doubao.com/chat
