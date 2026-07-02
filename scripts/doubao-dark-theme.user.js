@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         豆包强制深色主题
+// @name         豆包深色主题切换
 // @namespace    http://tampermonkey.net/
-// @version      1.2.2
-// @description  在豆包聊天页面强制将 data-theme 属性设置为 dark，实现深色模式。支持单页应用路由变化，并防止被页面脚本重置。
+// @version      1.3.0
+// @description  调整豆包聊天页面强制深色主题为三段主题切换：浅色 / 深色 / 跟随系统，含深色样式修复。
 // @author       Assistant
 // @match        https://www.doubao.com/chat
 // @match        https://www.doubao.com/chat/*
@@ -10,23 +10,50 @@
 // @grant        none
 // ==/UserScript==
 
-(function() {
+(function () {
     'use strict';
 
-    // 设置深色主题的核心函数
-    function setDarkTheme() {
-        const htmlElem = document.documentElement;
-        if (htmlElem && htmlElem.getAttribute('data-theme') !== 'dark') {
-            htmlElem.setAttribute('data-theme', 'dark');
+    /* ===== 常量 ===== */
+    const STORAGE_KEY = 'doubao-theme-mode';
+    const THEME_STYLE_ID = 'doubao-force-white-text';
+    const SWITCHER_STYLE_ID = 'dbx-switcher-style';
+
+    /* ===== 模式状态 ===== */
+    let currentMode = 'dark'; // dark / light / system
+    let systemListener = null;
+
+    /* ===== 存储 ===== */
+    function getStoredMode() {
+        try {
+            return localStorage.getItem(STORAGE_KEY) || 'dark';
+        } catch {
+            return 'dark';
         }
     }
 
-    // 用 !important 覆盖字体颜色的样式（捕获未被 inline style 覆盖的元素）
-    function injectFontColorStyle() {
-        const styleId = 'doubao-force-white-text';
-        if (document.getElementById(styleId)) return;
+    function storeMode(mode) {
+        try {
+            localStorage.setItem(STORAGE_KEY, mode);
+        } catch {
+        }
+    }
+
+    /* ===== 系统主题检测 ===== */
+    function getSystemDark() {
+        return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function isDarkMode(mode) {
+        if (mode === 'dark') return true;
+        if (mode === 'light') return false;
+        return getSystemDark();
+    }
+
+    /* ===== 暗色样式注入 / 移除 ===== */
+    function addDarkStyles() {
+        if (document.getElementById(THEME_STYLE_ID)) return;
         const style = document.createElement('style');
-        style.id = styleId;
+        style.id = THEME_STYLE_ID;
         style.textContent = `
             :root {
                 --md-box-color-fg: rgb(255 255 255) !important;
@@ -143,16 +170,22 @@
         document.documentElement.appendChild(style);
     }
 
-    // 用 JS 直接覆盖 .marker（页面用 #svg-mermaid-xxx .marker / .extension 带 ID 权重, CSS 无法匹敌）
+    function removeDarkStyles() {
+        const el = document.getElementById(THEME_STYLE_ID);
+        if (el) el.remove();
+    }
+
+    /* ===== JS 兜底覆盖 ===== */
     function fixMarkers() {
+        if (!isDarkMode(currentMode)) return;
         document.querySelectorAll('.marker, .extension, .marker path').forEach(el => {
             el.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
             el.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
         });
     }
 
-    // JS 兜底覆盖代码区块变量（页面可能通过内联 style 或高优先级 CSS 设置）
     function fixCodeBlocks() {
+        if (!isDarkMode(currentMode)) return;
         document.querySelectorAll('[class*="code-block-element"], [class*="container-"]').forEach(el => {
             el.style.setProperty('--chat-md-codeblock-bg-color', '#2a2a2a', 'important');
             el.style.setProperty('--chat-md-codeblock-header-bg-color', '#1f1f1f', 'important');
@@ -164,57 +197,209 @@
         });
     }
 
-    // 覆盖内联 style 中的深色变量（页面在容器上设置了 inline style）
     function overrideInlineVariables() {
+        if (!isDarkMode(currentMode)) return;
         document.querySelectorAll('[style*="--md-box-color-fg"]').forEach(el => {
             el.style.setProperty('--md-box-color-fg', 'rgb(255, 255, 255)', 'important');
             el.style.setProperty('--md-box-color-syntax-text', 'rgb(255, 255, 255 / 85%)', 'important');
         });
     }
 
-    // 立即执行一次：在 document-start 阶段，html 元素已存在，尽早修改避免闪烁
-    setDarkTheme();
-    injectFontColorStyle();
-    overrideInlineVariables();
-    fixMarkers();
-    fixCodeBlocks();
-    // 轮询兜底：Mermaid / 代码区块异步渲染, MutationObserver 可能遗漏
-    let pollCount = 0;
-    const pollTimer = setInterval(() => {
-        fixMarkers();
+    function runAllOverrides() {
         overrideInlineVariables();
+        fixMarkers();
         fixCodeBlocks();
-        if (++pollCount > 20) clearInterval(pollTimer);
-    }, 500);
+    }
 
-    // 合并的 MutationObserver：监听 data-theme + 新元素 + style 属性变化
-    const observer = new MutationObserver((mutations) => {
-        let themeChanged = false;
-        for (const mutation of mutations) {
-            // 监听 data-theme 变化
-            if (mutation.type === 'attributes' && mutation.attributeName === 'data-theme') {
-                themeChanged = true;
-                continue;
+    function clearAllOverrides() {
+        document.querySelectorAll('.marker, .extension, .marker path').forEach(el => {
+            el.style.removeProperty('fill');
+            el.style.removeProperty('stroke');
+        });
+        document.querySelectorAll('[class*="code-block-element"], [class*="container-"]').forEach(el => {
+            el.style.removeProperty('--chat-md-codeblock-bg-color');
+            el.style.removeProperty('--chat-md-codeblock-header-bg-color');
+            el.style.removeProperty('--code-header-icon-color');
+            el.style.removeProperty('--code-header-text-color');
+            el.style.removeProperty('--code-text_v3');
+            el.style.removeProperty('--code-doc_v3');
+            el.style.removeProperty('--code-variable_v3');
+        });
+        document.querySelectorAll('[style*="--md-box-color-fg"]').forEach(el => {
+            el.style.removeProperty('--md-box-color-fg');
+            el.style.removeProperty('--md-box-color-syntax-text');
+        });
+    }
+
+    /* ===== 系统主题监听 ===== */
+    function handleSystemChange(e) {
+        if (currentMode === 'system') {
+            const isDark = e.matches;
+            document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+            if (isDark) {
+                addDarkStyles();
+                runAllOverrides();
+            } else {
+                removeDarkStyles();
+                clearAllOverrides();
             }
-            // 监听新添加的节点，覆盖其上的深色变量
-            if (mutation.type === 'childList') {
-                for (const node of mutation.addedNodes) {
-                    if (node.nodeType === 1) {
-                        if (node.matches && node.matches('[style*="--md-box-color-fg"]')) {
-                            node.style.setProperty('--md-box-color-fg', 'rgb(255, 255, 255)', 'important');
-                            node.style.setProperty('--md-box-color-syntax-text', 'rgb(255, 255, 255 / 85%)', 'important');
-                        }
-                        const markerSel = '.marker, .extension, .marker path';
-                        if (node.matches && node.matches(markerSel)) {
-                            node.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
-                            node.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
+            updateSwitcherUI('system');
+        }
+    }
+
+    function addSystemListener() {
+        removeSystemListener();
+        try {
+            systemListener = window.matchMedia('(prefers-color-scheme: dark)');
+            systemListener.addEventListener('change', handleSystemChange);
+        } catch {
+        }
+    }
+
+    function removeSystemListener() {
+        if (systemListener) {
+            try {
+                systemListener.removeEventListener('change', handleSystemChange);
+            } catch {
+            }
+            systemListener = null;
+        }
+    }
+
+    /* ===== 主入口 ===== */
+    function applyThemeMode(mode) {
+        currentMode = mode;
+        storeMode(mode);
+        const isDark = isDarkMode(mode);
+        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+        if (isDark) {
+            addDarkStyles();
+            runAllOverrides();
+        } else {
+            removeDarkStyles();
+            clearAllOverrides();
+        }
+        if (mode === 'system') addSystemListener();
+        else removeSystemListener();
+        updateSwitcherUI(mode);
+    }
+
+    /* ===== 开关 UI 样式 ===== */
+    function injectSwitcherStyles() {
+        if (document.getElementById(SWITCHER_STYLE_ID)) return;
+        const style = document.createElement('style');
+        style.id = SWITCHER_STYLE_ID;
+        style.textContent = `
+            .dbx-switcher-pill {
+                display: flex; align-items: center; justify-content: flex-end;
+                gap: 0; padding: 2px;
+                border-radius: 999px; flex-shrink: 0; overflow: hidden;
+                background: color-mix(in srgb, currentColor 10%, transparent);
+                border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+                transition: gap 0.2s ease;
+            }
+            .dbx-switcher-btn {
+                display: flex; align-items: center; justify-content: center;
+                width: 0; height: 28px; border-radius: 999px; border: none;
+                background: transparent; cursor: pointer; color: inherit;
+                outline: none; padding: 0; flex-shrink: 0; overflow: hidden;
+                opacity: 0; pointer-events: none;
+                transition: width 0.2s ease, opacity 0.15s ease;
+            }
+            .dbx-switcher-btn.active {
+                width: 28px; opacity: 1; pointer-events: auto;
+                background: color-mix(in srgb, currentColor 15%, transparent);
+            }
+            .dbx-switcher-pill:hover { gap: 1px; }
+            .dbx-switcher-pill:hover .dbx-switcher-btn {
+                width: 28px; opacity: 0.45; pointer-events: auto;
+            }
+            .dbx-switcher-pill:hover .dbx-switcher-btn.active { opacity: 1; }
+            .dbx-switcher-pill:hover .dbx-switcher-btn:hover {
+                opacity: 0.75;
+                background: color-mix(in srgb, currentColor 6%, transparent);
+            }
+        `;
+        document.documentElement.appendChild(style);
+    }
+
+    /* ===== 创建开关按钮 ===== */
+    function createSwitcherBtn(mode, svg, label) {
+        const btn = document.createElement('button');
+        btn.className = 'dbx-switcher-btn';
+        btn.dataset.mode = mode;
+        btn.title = label;
+        btn.innerHTML = svg;
+        btn.addEventListener('click', () => applyThemeMode(mode));
+        return btn;
+    }
+
+    /* ===== 更新 UI 选中态 ===== */
+    function updateSwitcherUI(mode) {
+        document.querySelectorAll('.dbx-switcher-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.mode === mode);
+        });
+    }
+
+    /* ===== 插入开关到 header ===== */
+    function insertThemeSwitcher() {
+        if (document.getElementById('dbx-theme-switcher')) return true;
+        const readBtn = document.querySelector('button[aria-label="开启自动播报"]');
+        if (!readBtn) return false;
+        const container = readBtn.parentElement;
+        if (!container) return false;
+
+        const pill = document.createElement('div');
+        pill.id = 'dbx-theme-switcher';
+        pill.className = 'dbx-switcher-pill';
+
+        pill.appendChild(createSwitcherBtn('light',
+            '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm0 16a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1zM4.93 4.93a1 1 0 0 1 1.414 0l1.414 1.414a1 1 0 0 1-1.414 1.414L4.93 6.343a1 1 0 0 1 0-1.414zm11.314 11.314a1 1 0 0 1 1.414 0l1.414 1.414a1 1 0 0 1-1.414 1.414l-1.414-1.414a1 1 0 0 1 0-1.414zM2 12a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2H3a1 1 0 0 1-1-1zm16 0a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2h-2a1 1 0 0 1-1-1z"/><path d="M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>',
+            '浅色'));
+
+        pill.appendChild(createSwitcherBtn('dark',
+            '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2a1 1 0 0 1 .88 1.479 6 6 0 1 0 7.642 7.642A1 1 0 0 1 22 12 10 10 0 1 1 12 2z"/></svg>',
+            '深色'));
+
+        pill.appendChild(createSwitcherBtn('system',
+            '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M4 3a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6v2H7a1 1 0 1 0 0 2h10a1 1 0 1 0 0-2h-3v-2h6a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H4zm0 2h16v10H4V5z"/></svg>',
+            '跟随系统'));
+
+        container.insertBefore(pill, readBtn);
+        updateSwitcherUI(currentMode);
+        return true;
+    }
+
+    /* ===== MutationObserver（仅在暗色时覆盖） ===== */
+    function startObserver() {
+        const observer = new MutationObserver((mutations) => {
+            const isDark = isDarkMode(currentMode);
+            for (const mutation of mutations) {
+                if (mutation.type === 'attributes' && mutation.attributeName === 'data-theme') {
+                    if (isDark && document.documentElement.getAttribute('data-theme') !== 'dark') {
+                        document.documentElement.setAttribute('data-theme', 'dark');
+                    }
+                    continue;
+                }
+                if (mutation.type === 'childList' && isDark) {
+                    for (const node of mutation.addedNodes) {
+                        if (node.nodeType !== 1) continue;
+                        if (node.matches) {
+                            if (node.matches('[style*="--md-box-color-fg"]')) {
+                                node.style.setProperty('--md-box-color-fg', 'rgb(255, 255, 255)', 'important');
+                                node.style.setProperty('--md-box-color-syntax-text', 'rgb(255, 255, 255 / 85%)', 'important');
+                            }
+                            if (node.matches('.marker, .extension, .marker path')) {
+                                node.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
+                                node.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
+                            }
                         }
                         if (node.querySelectorAll) {
                             node.querySelectorAll('[style*="--md-box-color-fg"]').forEach(el => {
                                 el.style.setProperty('--md-box-color-fg', 'rgb(255, 255, 255)', 'important');
                                 el.style.setProperty('--md-box-color-syntax-text', 'rgb(255, 255, 255 / 85%)', 'important');
                             });
-                            node.querySelectorAll(markerSel).forEach(el => {
+                            node.querySelectorAll('.marker, .extension, .marker path').forEach(el => {
                                 el.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
                                 el.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
                             });
@@ -231,30 +416,35 @@
                     }
                 }
             }
-        }
-        if (themeChanged) {
-            const currentTheme = document.documentElement.getAttribute('data-theme');
-            if (currentTheme !== 'dark') {
-                setDarkTheme();
-            }
-        }
-    });
-
-    if (document.documentElement) {
-        observer.observe(document.documentElement, {
-            attributes: true,
-            childList: true,
-            subtree: true,
-            attributeFilter: ['data-theme', 'style']
         });
-    } else {
-        document.addEventListener('DOMContentLoaded', () => {
+        if (document.documentElement) {
             observer.observe(document.documentElement, {
-                attributes: true,
-                childList: true,
-                subtree: true,
+                attributes: true, childList: true, subtree: true,
                 attributeFilter: ['data-theme', 'style']
             });
-        });
+        } else {
+            document.addEventListener('DOMContentLoaded', () => {
+                observer.observe(document.documentElement, {
+                    attributes: true, childList: true, subtree: true,
+                    attributeFilter: ['data-theme', 'style']
+                });
+            });
+        }
     }
+
+    /* ===== 初始化 ===== */
+    currentMode = getStoredMode();
+    injectSwitcherStyles();
+    applyThemeMode(currentMode);
+    startObserver();
+
+    // 轮询兜底：异步渲染 + 开关插入
+    let pollCount = 0;
+    const pollTimer = setInterval(() => {
+        insertThemeSwitcher();
+        if (isDarkMode(currentMode)) {
+            runAllOverrides();
+        }
+        if (++pollCount > 60) clearInterval(pollTimer);
+    }, 500);
 })();
