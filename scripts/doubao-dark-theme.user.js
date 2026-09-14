@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         豆包深色主题切换
 // @namespace    http://tampermonkey.net/
-// @version      1.3.1
-// @description  调整豆包聊天页面强制深色主题为三段主题切换：浅色 / 深色 / 跟随系统，含深色样式修复。
+// @version      1.3.2
+// @description  为豆包聊天页面提供浅色、深色、跟随系统三段主题切换，修复深色模式文本、图表、代码块及滚动条样式，并优化空心主题图标。
 // @author       Assistant
 // @match        https://www.doubao.com/chat
 // @match        https://www.doubao.com/chat/*
@@ -58,6 +58,13 @@
             :root {
                 --md-box-color-fg: rgb(255 255 255) !important;
                 --md-box-color-syntax-text: rgb(255 255 255 / 85%) !important;
+            }
+
+            /* --- 左侧历史会话滚动条 --- */
+            [class*="scrollbar-color:var(--scrollbar-color)"],
+            [style*="--scrollbar-color"] {
+                --scrollbar-color: #444 !important;
+                scrollbar-color: #444 transparent !important;
             }
 
             /* --- fill: white 80%, stroke: none --- */
@@ -308,7 +315,6 @@
             }
             .dbx-switcher-btn.active {
                 width: 28px; opacity: 1; pointer-events: auto;
-                background: color-mix(in srgb, currentColor 15%, transparent);
             }
             .dbx-switcher-pill:hover { gap: 1px; }
             .dbx-switcher-pill:hover .dbx-switcher-btn {
@@ -354,11 +360,11 @@
         pill.className = 'dbx-switcher-pill';
 
         pill.appendChild(createSwitcherBtn('light',
-            '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm0 16a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1zM4.93 4.93a1 1 0 0 1 1.414 0l1.414 1.414a1 1 0 0 1-1.414 1.414L4.93 6.343a1 1 0 0 1 0-1.414zm11.314 11.314a1 1 0 0 1 1.414 0l1.414 1.414a1 1 0 0 1-1.414 1.414l-1.414-1.414a1 1 0 0 1 0-1.414zM2 12a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2H3a1 1 0 0 1-1-1zm16 0a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2h-2a1 1 0 0 1-1-1z"/><path d="M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>',
+            '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.5 12h-2M21.5 12h-2M5.28 5.28l1.42 1.42M17.3 17.3l1.42 1.42M18.72 5.28 17.3 6.7M6.7 17.3l-1.42 1.42"/></svg>',
             '浅色'));
 
         pill.appendChild(createSwitcherBtn('dark',
-            '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2a1 1 0 0 1 .88 1.479 6 6 0 1 0 7.642 7.642A1 1 0 0 1 22 12 10 10 0 1 1 12 2z"/></svg>',
+            '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5a8.5 8.5 0 1 0 11.7 11.7Z"/></svg>',
             '深色'));
 
         pill.appendChild(createSwitcherBtn('system',
