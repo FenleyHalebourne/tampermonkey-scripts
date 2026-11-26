@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         豆包深色主题切换
 // @namespace    http://tampermonkey.net/
-// @version      1.3.2
+// @version      1.3.3
 // @description  为豆包聊天页面提供浅色、深色、跟随系统三段主题切换，修复深色模式文本、图表、代码块及滚动条样式，并优化空心主题图标。
 // @author       Assistant
 // @match        https://www.doubao.com/chat
@@ -58,6 +58,11 @@
             :root {
                 --md-box-color-fg: rgb(255 255 255) !important;
                 --md-box-color-syntax-text: rgb(255 255 255 / 85%) !important;
+            }
+
+            /* --- 工具按钮文字 --- */
+            .dbd-button--content-neutral {
+                --dbd-text-100: #d9d9d9;
             }
 
             /* --- 左侧历史会话滚动条 --- */
