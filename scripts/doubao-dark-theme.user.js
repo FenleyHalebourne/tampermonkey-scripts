@@ -38,7 +38,14 @@
         '--md-box-color-fg': MARKDOWN_TEXT,
         '--md-box-color-syntax-text': MARKDOWN_SYNTAX_TEXT
     };
-    const CODE_SELECTOR = '[class*="code-block-element"], [class*="container-"]';
+    const CODE_BLOCK_SELECTOR = '[class*="code-block-element"]';
+    const CODE_SELECTOR = `:is(${CODE_BLOCK_SELECTOR}, ${CODE_BLOCK_SELECTOR} [class*="container-"])`;
+    const DIAGRAM_SELECTOR = 'svg:where(.mermaid, .mermaid svg, [id^="mermaid"], [aria-roledescription$="-diagram"], :has(.messageLine0, .flowchart-link, .classGroup, .relationshipLine, .stateGroup, .entityBox, .pieTitleText, .commit))';
+    const MARKER_SELECTOR = `${DIAGRAM_SELECTOR} :is(.marker, .extension, .marker path)`;
+    const DARK_INLINE_TARGET = `:is(${CODE_SELECTOR}, ${MARKER_SELECTOR})[style]`;
+    const DARK_INLINE_ATTR = 'data-dbx-dark-inline';
+    const DARK_INLINE_SELECTOR = `[${DARK_INLINE_ATTR}]`;
+    const DARK_MARKER_COLORS = { fill: 'rgb(255 255 255 / 80%)', stroke: 'rgb(255 255 255 / 80%)' };
     const DARK_CODE_COLORS = {
         '--chat-md-codeblock-bg-color': CODE_BACKGROUND,
         '--chat-md-codeblock-header-bg-color': 'var(--dbx-code-bg, #1f1f1f)',
@@ -49,6 +56,7 @@
         '--code-variable_v3': 'var(--dbx-palette-code-text, #ffffffd9)'
     };
     const originalMarkdownStyles = new WeakMap();
+    const originalDarkStyles = new WeakMap();
 
     /* ===== 模式状态 ===== */
     let currentMode = 'dark'; // dark / light / system
@@ -322,110 +330,91 @@
             }
 
             /* --- fill: white 80%, stroke: none --- */
-            .messageText,
-            .actor,
-            .cluster-label, .edgeLabel, .label,
-            .stateGroup .stateLabel,
-            .classLabel,
-            .relationshipLabel,
-            .commit {
+            ${DIAGRAM_SELECTOR} :is(.messageText, .actor, .cluster-label, .edgeLabel, .label,
+                .stateGroup .stateLabel, .classLabel, .relationshipLabel, .commit) {
                 fill: rgb(255 255 255 / 80%) !important;
                 stroke: none !important;
             }
 
             /* --- stroke: white 80% --- */
-            .messageLine0, .messageLine1,
-            .flowchart-link,
-            .branch,
-            line {
+            ${DIAGRAM_SELECTOR} :is(.messageLine0, .messageLine1, .flowchart-link, .branch, line) {
                 stroke: rgb(255 255 255 / 80%) !important;
             }
 
             /* --- fill + stroke: white 80% --- */
-            #arrowhead path {
+            ${DIAGRAM_SELECTOR} #arrowhead path,
+            ${MARKER_SELECTOR} {
                 fill: rgb(255 255 255 / 80%) !important;
                 stroke: rgb(255 255 255 / 80%) !important;
             }
 
             /* --- stroke: white 40% --- */
-            .node rect, .node circle, .node polygon,
-            .classGroup rect,
-            .entityBox {
+            ${DIAGRAM_SELECTOR} :is(.node rect, .node circle, .node polygon, .classGroup rect, .entityBox) {
                 stroke: rgb(255 255 255 / 40%) !important;
             }
 
             /* --- stroke: white 30%, fill: none --- */
-            .relationshipLine,
-            .transition,
-            .relation {
+            ${DIAGRAM_SELECTOR} :is(.relationshipLine, .transition, .relation) {
                 stroke: rgb(255 255 255 / 30%) !important;
                 fill: none !important;
             }
 
             /* --- SVG 容器 --- */
-            svg {
+            ${DIAGRAM_SELECTOR} {
                 fill: rgb(255 255 255 / 80%) !important;
                 font-family: "trebuchet ms", verdana, arial, sans-serif !important;
                 font-size: 12px !important;
             }
 
             /* --- note (fill 80% + stroke 40%) --- */
-            .note {
+            ${DIAGRAM_SELECTOR} .note {
                 fill: rgb(255 255 255 / 80%) !important;
                 stroke: rgb(255 255 255 / 40%) !important;
             }
 
             /* --- stateGroup (fill: none + stroke 40%) --- */
-            .stateGroup {
+            ${DIAGRAM_SELECTOR} .stateGroup {
                 fill: none !important;
                 stroke: rgb(255 255 255 / 40%) !important;
             }
 
             /* --- extension (class diagram) --- */
-            #extensionEnd, .extension {
+            ${DIAGRAM_SELECTOR} :where(#extensionEnd) {
                 stroke: rgb(255 255 255 / 30%) !important;
                 fill: transparent !important;
             }
 
             /* --- legend --- */
-            .legend {
+            ${DIAGRAM_SELECTOR} .legend {
                 fill: rgb(255 255 255 / 80%) !important;
                 font-family: "trebuchet ms", verdana, arial, sans-serif !important;
             }
-            .legend text {
+            ${DIAGRAM_SELECTOR} .legend text {
                 fill: rgb(255 255 255 / 80%) !important;
                 font-family: "trebuchet ms", verdana, arial, sans-serif !important;
                 font-size: 17px !important;
             }
 
             /* --- 坐标轴刻度 --- */
-            .grid .tick text {
+            ${DIAGRAM_SELECTOR} .grid .tick text {
                 fill: rgb(255 255 255 / 80%) !important;
             }
 
             /* --- 标题 --- */
-            .titleText {
+            ${DIAGRAM_SELECTOR} .titleText {
                 fill: rgb(255 255 255 / 80%) !important;
                 font-size: 18px !important;
                 font-family: "trebuchet ms", verdana, arial, sans-serif !important;
             }
-            .pieTitleText {
+            ${DIAGRAM_SELECTOR} .pieTitleText {
                 fill: rgb(255 255 255 / 80%) !important;
                 font-size: 25px !important;
                 font-family: "trebuchet ms", verdana, arial, sans-serif !important;
             }
 
             /* --- 代码区块 --- */
-            [class*="code-block-element"] {
-                --chat-md-codeblock-bg-color: ${DARK_CODE_COLORS['--chat-md-codeblock-bg-color']} !important;
-                --chat-md-codeblock-header-bg-color: ${DARK_CODE_COLORS['--chat-md-codeblock-header-bg-color']} !important;
-                --code-header-icon-color: ${DARK_CODE_COLORS['--code-header-icon-color']} !important;
-                --code-header-text-color: ${DARK_CODE_COLORS['--code-header-text-color']} !important;
-            }
-            [class*="container-"] {
-                --code-text_v3: ${DARK_CODE_COLORS['--code-text_v3']} !important;
-                --code-doc_v3: ${DARK_CODE_COLORS['--code-doc_v3']} !important;
-                --code-variable_v3: ${DARK_CODE_COLORS['--code-variable_v3']} !important;
+            ${CODE_SELECTOR} {
+                ${Object.entries(DARK_CODE_COLORS).map(([property, value]) => `${property}: ${value} !important;`).join('\n                ')}
             }
         `;
         document.documentElement.appendChild(style);
@@ -437,62 +426,54 @@
     }
 
     /* ===== JS 兜底覆盖 ===== */
-    function fixMarkers() {
-        if (!isDarkMode()) return;
-        document.querySelectorAll('.marker, .extension, .marker path').forEach(el => {
-            el.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
-            el.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
-        });
-    }
-
-    function fixCodeBlocks() {
-        if (!isDarkMode()) return;
-        document.querySelectorAll(CODE_SELECTOR).forEach(updateCodeColors);
-    }
-
-    function updateCodeColors(el) {
-        for (const [property, value] of Object.entries(DARK_CODE_COLORS)) {
-            el.style.setProperty(property, value, 'important');
+    function applyInlineOverrides(el, overrides, originals, importantOnly = false) {
+        const style = el.style;
+        let previous = originals.get(el);
+        for (const [property, value] of Object.entries(overrides)) {
+            const current = style.getPropertyValue(property);
+            const priority = style.getPropertyPriority(property);
+            if (priority === 'important' && (current === value || current === previous?.[property]?.applied)) continue;
+            if (importantOnly && priority !== 'important') continue;
+            if (!previous) previous = {};
+            style.setProperty(property, value, 'important');
+            previous[property] = { value: current, priority, applied: style.getPropertyValue(property) };
         }
+        if (previous) originals.set(el, previous);
+    }
+
+    function restoreInlineOverrides(el, originals) {
+        const previous = originals.get(el);
+        if (!previous) return;
+        const style = el.style;
+        for (const [property, { value, priority, applied }] of Object.entries(previous)) {
+            if (style.getPropertyValue(property) === applied && style.getPropertyPriority(property) === 'important') {
+                style.setProperty(property, value, priority);
+            }
+        }
+        originals.delete(el);
     }
 
     function updateMarkdownColors(el, active) {
-        const style = el.style;
-        const previous = originalMarkdownStyles.get(el) || {};
-        for (const [property, value] of Object.entries(MARKDOWN_COLORS)) {
-            const current = style.getPropertyValue(property);
-            const priority = style.getPropertyPriority(property);
-            if (active && (current !== value || priority !== 'important')) {
-                previous[property] = { value: current, priority };
-                style.setProperty(property, value, 'important');
-            } else if (!active && previous[property] && current === value && priority === 'important') {
-                style.setProperty(property, previous[property].value, previous[property].priority);
-            }
+        if (active) applyInlineOverrides(el, MARKDOWN_COLORS, originalMarkdownStyles);
+        else restoreInlineOverrides(el, originalMarkdownStyles);
+    }
+
+    function updateDarkInlineColors(el, active) {
+        if (active && el.matches(DARK_INLINE_TARGET)) {
+            if (el.matches(CODE_SELECTOR)) applyInlineOverrides(el, DARK_CODE_COLORS, originalDarkStyles, true);
+            if (el.matches(MARKER_SELECTOR)) applyInlineOverrides(el, DARK_MARKER_COLORS, originalDarkStyles, true);
+            if (originalDarkStyles.has(el) && !el.hasAttribute(DARK_INLINE_ATTR)) el.setAttribute(DARK_INLINE_ATTR, '');
+        } else if (el.hasAttribute(DARK_INLINE_ATTR)) {
+            restoreInlineOverrides(el, originalDarkStyles);
+            el.removeAttribute(DARK_INLINE_ATTR);
         }
-        if (active) originalMarkdownStyles.set(el, previous);
-        else originalMarkdownStyles.delete(el);
     }
 
-    function overrideInlineVariables() {
-        const active = usesPalette() || isDarkMode();
-        document.querySelectorAll(MARKDOWN_SELECTOR).forEach(el => updateMarkdownColors(el, active));
-    }
-
-    function runAllOverrides() {
-        overrideInlineVariables();
-        fixMarkers();
-        fixCodeBlocks();
-    }
-
-    function clearAllOverrides() {
-        document.querySelectorAll('.marker, .extension, .marker path').forEach(el => {
-            el.style.removeProperty('fill');
-            el.style.removeProperty('stroke');
-        });
-        document.querySelectorAll(CODE_SELECTOR).forEach(el => {
-            for (const property of Object.keys(DARK_CODE_COLORS)) el.style.removeProperty(property);
-        });
-        overrideInlineVariables();
+    function syncInlineColors(isDark) {
+        const markdownActive = isDark || usesPalette();
+        document.querySelectorAll(MARKDOWN_SELECTOR).forEach(el => updateMarkdownColors(el, markdownActive));
+        const darkTargets = isDark ? `${DARK_INLINE_TARGET}, ${DARK_INLINE_SELECTOR}` : DARK_INLINE_SELECTOR;
+        document.querySelectorAll(darkTargets).forEach(el => updateDarkInlineColors(el, isDark));
     }
 
     /* ===== 系统主题监听 ===== */
@@ -525,13 +506,9 @@
         const root = document.documentElement;
         const theme = isDark ? 'dark' : 'light';
         if (root.getAttribute('data-theme') !== theme) root.setAttribute('data-theme', theme);
-        if (isDark) {
-            addDarkStyles();
-            runAllOverrides();
-        } else {
-            removeDarkStyles();
-            clearAllOverrides();
-        }
+        if (isDark) addDarkStyles();
+        else removeDarkStyles();
+        syncInlineColors(isDark);
     }
 
     function applyActiveTheme() {
@@ -861,42 +838,40 @@
         const observer = new MutationObserver((mutations) => {
             const isDark = isDarkMode();
             const useMarkdownColors = isDark || usesPalette();
-            let hasNewElements = false;
+            const targets = [DARK_INLINE_SELECTOR];
+            if (isDark) targets.push(DARK_INLINE_TARGET);
+            if (useMarkdownColors) targets.push(MARKDOWN_SELECTOR);
+            const selector = targets.join(', ');
+            const refresh = el => {
+                if (useMarkdownColors && el.matches(MARKDOWN_SELECTOR)) updateMarkdownColors(el, true);
+                if (isDark || el.hasAttribute(DARK_INLINE_ATTR)) updateDarkInlineColors(el, isDark);
+            };
+            const root = document.documentElement;
+            const theme = isDark ? 'dark' : 'light';
+            let layoutChanged = false;
+
             for (const mutation of mutations) {
                 if (mutation.type === 'attributes' && mutation.attributeName === 'data-theme') {
-                    const root = document.documentElement;
-                    const theme = isDark ? 'dark' : 'light';
-                    if (mutation.target === root && (isDark || usesPalette()) && root.getAttribute('data-theme') !== theme) {
+                    if (mutation.target === root && root.getAttribute('data-theme') !== theme) {
                         root.setAttribute('data-theme', theme);
                     }
                     continue;
                 }
-                if (mutation.type === 'attributes' && useMarkdownColors && mutation.target.matches(MARKDOWN_SELECTOR)) {
-                    updateMarkdownColors(mutation.target, true);
+                if (mutation.type === 'attributes') {
+                    if (mutation.target.matches(selector)) refresh(mutation.target);
+                    continue;
                 }
                 if (mutation.type === 'childList') {
+                    if (mutation.removedNodes.length) layoutChanged = true;
                     for (const node of mutation.addedNodes) {
                         if (node.nodeType !== 1) continue;
-                        hasNewElements = true;
-                        if (useMarkdownColors) {
-                            if (node.matches(MARKDOWN_SELECTOR)) updateMarkdownColors(node, true);
-                            node.querySelectorAll(MARKDOWN_SELECTOR).forEach(el => updateMarkdownColors(el, true));
-                        }
-                        if (!isDark) continue;
-                        if (node.matches('.marker, .extension, .marker path')) {
-                            node.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
-                            node.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
-                        }
-                        node.querySelectorAll('.marker, .extension, .marker path').forEach(el => {
-                            el.style.setProperty('fill', 'rgb(255 255 255 / 80%)', 'important');
-                            el.style.setProperty('stroke', 'rgb(255 255 255 / 80%)', 'important');
-                        });
-                        if (node.matches(CODE_SELECTOR)) updateCodeColors(node);
-                        node.querySelectorAll(CODE_SELECTOR).forEach(updateCodeColors);
+                        layoutChanged = true;
+                        if (node.matches(selector)) refresh(node);
+                        node.querySelectorAll(selector).forEach(refresh);
                     }
                 }
             }
-            if (hasNewElements) insertThemeSwitcher();
+            if (layoutChanged && !document.getElementById('dbx-theme-switcher')) insertThemeSwitcher();
         });
         if (document.documentElement) {
             observer.observe(document.documentElement, {
@@ -920,13 +895,11 @@
     applyActiveTheme();
     startObserver();
 
-    // 轮询兜底：异步渲染 + 开关插入
-    let pollCount = 0;
-    const pollTimer = setInterval(() => {
-        insertThemeSwitcher();
-        if (isDarkMode()) {
-            runAllOverrides();
-        }
-        if (++pollCount > 60) clearInterval(pollTimer);
-    }, 500);
+    // 页面尚未挂载顶栏时，只重试定位切换按钮。
+    if (!insertThemeSwitcher()) {
+        let pollCount = 0;
+        const pollTimer = setInterval(() => {
+            if (insertThemeSwitcher() || ++pollCount >= 60) clearInterval(pollTimer);
+        }, 500);
+    }
 })();
