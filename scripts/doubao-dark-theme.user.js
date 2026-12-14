@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         豆包深色主题切换
 // @namespace    http://tampermonkey.net/
-// @version      1.4.1
+// @version      1.4.2
 // @description  为豆包聊天页面提供浅色、深色、跟随系统切换，以及基于背景色、文字色和强调色的独立预设与自定义主题。
 // @author       Assistant
 // @match        https://www.doubao.com/chat
@@ -326,6 +326,15 @@
             /* --- 工具按钮文字 --- */
             .dbd-button--content-neutral {
                 --dbd-text-100: var(--dbx-palette-text, #d9d9d9);
+            }
+
+            /* --- 搜索历史按钮 --- */
+            button[data-testid="history-item"] {
+                --dbd-bg-subtle-2: var(--dbx-palette-sidebar-selection, #494949) !important;
+                --dbd-bg-subtle-3: var(--dbx-palette-sidebar-selection, #454545) !important;
+                --dbd-bg-subtle-4: var(--dbx-palette-sidebar-selection, #404040) !important;
+                --dbd-bg-subtle-5: var(--dbx-palette-composer, #3a3a3a) !important;
+                --dbd-text-100: var(--dbx-palette-text, #ededed) !important;
             }
 
             /* --- 滚动条颜色，显隐交给豆包原生规则 --- */
